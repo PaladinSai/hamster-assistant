@@ -22,6 +22,7 @@ import { useExpandedSet } from "../composables/useExpandedSet";
 import { useLiveDailyCache } from "../composables/useLiveCache";
 import { useRoutinesList } from "../composables/useRoutinesList";
 import { buildLiveDetail } from "./routine/buildLiveDetail";
+import type { CircuitToggleTarget } from "./routine/circuitProgress";
 import type { LiveDetail } from "./routine/liveTypes";
 import RoutineLivePanel from "./RoutineLivePanel.vue";
 
@@ -38,6 +39,10 @@ const props = withDefaults(
   }>(),
   { families: () => [], weaponFamilies: () => [] },
 );
+
+const emit = defineEmits<{
+  toggleProgress: [target: CircuitToggleTarget];
+}>();
 
 const { items, ensureLoaded: ensureRoutines } = useRoutinesList();
 const { isExpanded, toggleExpand } = useExpandedSet();
@@ -461,6 +466,7 @@ const addKind = computed<RoutineKind | null>(() => {
                 :families="families"
                 :weapon-families="weaponFamilies"
                 @ended="onLiveEnded"
+                @toggle-progress="emit('toggleProgress', $event)"
                 @click.stop
               />
             </div>

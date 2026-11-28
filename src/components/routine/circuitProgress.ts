@@ -94,3 +94,76 @@ export function circuitItemStatus(
   }
   return null;
 }
+
+/** 钢铁回廊：同族可灵化成员中任选一把，供写入 incarnon。 */
+export function resolveSteelCircuitWeaponId(
+  name: string,
+  weaponFamilies: WeaponFamilyListItem[],
+): string | null {
+  for (const f of weaponFamilies) {
+    if (!familyMatchesCircuit(f, name)) continue;
+    const m = f.members.find((x) => x.canIncarnon === 1);
+    if (m) return m.weaponId;
+  }
+  return null;
+}
+
+/** 无尽回廊：普通甲（variant=0）。 */
+export function resolveNormalCircuitWarframeId(
+  name: string,
+  families: WarframeListItem[],
+): string | null {
+  const base =
+    families.find(
+      (f) => f.variant === 0 && nameMatches(name, f.familyKey, f.nameZh),
+    ) ??
+    families.find(
+      (f) => f.variant === 0 && nameMatches(name, f.nameEn, f.nameZh),
+    );
+  return base?.warframeId ?? null;
+}
+
+export type CircuitToggleTarget =
+  | { kind: "incarnon"; id: string; next: number }
+  | { kind: "warframe"; id: string; next: number };
+
+/**
+ * 本周徽标双击目标。终态（已灵化 / 铸造中·已获取）返回 null。
+ * 钢铁：0↔2；无尽：0↔1（蓝图已齐）。
+ */
+export function circuitToggleTarget(
+  label: string,
+  name: string,
+  opts: {
+    weaponFamilies: WeaponFamilyListItem[];
+    families: WarframeListItem[];
+  },
+): CircuitToggleTarget | null {
+  if (label === "钢铁回廊") {
+    const members = opts.weaponFamilies
+      .filter((f) => familyMatchesCircuit(f, name))
+      .flatMap((f) => f.members.filter((m) => m.canIncarnon === 1));
+    if (!members.length) return null;
+    if (members.some((m) => m.incarnon === 1)) return null;
+    const id = members[0].weaponId;
+    const hasReady = members.some((m) => m.incarnon === 2);
+    return { kind: "incarnon", id, next: hasReady ? 0 : 2 };
+  }
+  if (label === "无尽回廊") {
+    const base =
+      opts.families.find(
+        (f) => f.variant === 0 && nameMatches(name, f.familyKey, f.nameZh),
+      ) ??
+      opts.families.find(
+        (f) => f.variant === 0 && nameMatches(name, f.nameEn, f.nameZh),
+      );
+    if (!base) return null;
+    if (base.status === 2 || base.status === 3) return null;
+    return {
+      kind: "warframe",
+      id: base.warframeId,
+      next: base.status === 1 ? 0 : 1,
+    };
+  }
+  return null;
+}

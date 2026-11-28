@@ -15,6 +15,7 @@ mod parse;
 mod plains;
 mod reward_inventory;
 mod shop;
+mod shop_purchased;
 mod standing_daily;
 mod standing_ranks;
 mod steel_incursion;
@@ -38,13 +39,14 @@ pub use fissure_watch::{
 };
 pub use plains::{get_plains_brief, PlainsBriefDto};
 pub use shop::{get_weekly_shop_brief, WeeklyShopBrief};
+pub use shop_purchased::{get_shop_purchased, set_shop_purchased};
 pub use standing_daily::{get_standing_daily, set_standing_daily};
 pub use standing_ranks::{get_standing_ranks, set_standing_ranks};
 pub use summary::{get_bounty_brief, get_fissure_brief, get_live_daily_brief};
 pub use types::{
     BountyAlertDto, BountyBriefApi, BountyWatchPrefs, BountyWatchView, FissureAlertDto,
     FissureBriefDto, FissureWatchPrefs, FissureWatchTarget, FissureWatchView,
-    LiveDailyBrief, LiveWorldOutcome, StandingDailyPrefs, StandingRanksPrefs,
+    LiveDailyBrief, LiveWorldOutcome, ShopPurchasedPrefs, StandingDailyPrefs, StandingRanksPrefs,
 };
 
 use apply::{apply_live_fetch_scoped, ApplyScope};

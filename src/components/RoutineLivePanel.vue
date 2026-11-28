@@ -4,6 +4,7 @@
  * 裂隙 / 平原 / 动态页电波另见 FissurePanel、PlainsPanel、NightwavePanel。
  */
 import type { WarframeListItem, WeaponFamilyListItem } from "../lib/api";
+import type { CircuitToggleTarget } from "./routine/circuitProgress";
 import type { LiveDetail } from "./routine/liveTypes";
 import ArchimedeaLiveDetail from "./routine/ArchimedeaLiveDetail.vue";
 import ArchonLiveDetail from "./routine/ArchonLiveDetail.vue";
@@ -22,7 +23,10 @@ withDefaults(
   { families: () => [], weaponFamilies: () => [] },
 );
 
-const emit = defineEmits<{ ended: [] }>();
+const emit = defineEmits<{
+  ended: [];
+  toggleProgress: [target: CircuitToggleTarget];
+}>();
 </script>
 
 <template>
@@ -58,6 +62,7 @@ const emit = defineEmits<{ ended: [] }>();
       :families="families"
       :weapon-families="weaponFamilies"
       @ended="emit('ended')"
+      @toggle-progress="emit('toggleProgress', $event)"
     />
     <HexLiveDetail
       v-else-if="detail.kind === 'hex'"

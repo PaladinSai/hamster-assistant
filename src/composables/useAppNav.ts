@@ -207,7 +207,7 @@ export function useAppNav(opts: {
       return "主/副/近战 · 家族展开 · 赤毒/信条/终幕 · 灵化";
     if (view.value === "archwingWeapons") return "枪械 / 近战 · 掌握 / 心愿";
     if (view.value === "companions")
-      return "哨兵 / 库娃 / 库珀 / 狐獴 / 扑猎达赛 · 掌握 / 心愿";
+      return "哨兵 / 库珀 / 库娃 / 狐獴 / 扑猎达赛 · 掌握 / 心愿";
     if (view.value === "mods") return "按标签 · 未获取/已获取 · 心愿";
     if (view.value === "arcanes")
       return "来源 · 品类 · 品级 · 未获取/未满级/已获取 · 还差几个";

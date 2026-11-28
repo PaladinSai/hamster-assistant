@@ -26,6 +26,8 @@ pub const SETTING_FISSURE_WATCH: &str = "fissure_watch_json";
 pub const SETTING_STANDING_RANKS: &str = "standing_ranks_json";
 /// user.sqlite：声望日常/周常完成勾选（UTC 日切 / 周一重置）
 pub const SETTING_STANDING_DAILY: &str = "standing_daily_json";
+/// user.sqlite：商店「已购买」勾选（UTC 周一重置）
+pub const SETTING_SHOP_PURCHASED: &str = "shop_purchased_json";
 
 /// 开放世界声望等级默认上限（含 0 中立）。
 /// 前端镜像：`src/lib/api/bounty.ts` 的 `STANDING_RANK_MAX` / `standingRankMax`（改规则请同 PR）。
@@ -473,6 +475,19 @@ pub struct StandingDailyPrefs {
     pub week_key: String,
     #[serde(default)]
     pub kahl_done: bool,
+}
+
+/// 商店「已购买」勾选（整店一勾）。
+///
+/// - `week_key`：UTC 当周周一日期；与当前周不同则清空勾选
+/// - `purchased`：`shopId` → 本周是否已购
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShopPurchasedPrefs {
+    #[serde(default)]
+    pub week_key: String,
+    #[serde(default)]
+    pub purchased: HashMap<String, bool>,
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -76,7 +76,7 @@ pub fn import_sentinels_json(
     })
 }
 
-/// 将 WFCD Pets.json 导入（库娃 / 库珀 / 狐獴 / 扑猎达赛）。
+/// 将 WFCD Pets.json 导入（库珀 / 库娃 / 狐獴 / 扑猎达赛）。
 pub fn import_pets_json(
     conn: &mut Connection,
     json: &[u8],

@@ -32,6 +32,7 @@ import WarframeDrawer from "./WarframeDrawer.vue";
 import WeaponDrawer from "./WeaponDrawer.vue";
 import WeaponListView from "./WeaponListView.vue";
 import type { WishRow } from "../lib/wish";
+import type { CircuitToggleTarget } from "./routine/circuitProgress";
 import WishView from "./WishView.vue";
 
 const relicFocusKey = ref<string | null>(null);
@@ -302,6 +303,15 @@ function unwish(row: WishRow) {
     return;
   }
   void toggleArcaneWish(row.arcaneId, 0);
+}
+
+/** 回廊本周徽标双击：灵化之源 / 战甲蓝图进度。 */
+function onCircuitToggleProgress(target: CircuitToggleTarget) {
+  if (target.kind === "incarnon") {
+    void updateWeaponIncarnon(target.id, target.next);
+    return;
+  }
+  void updateStatus(target.id, target.next);
 }
 
 function onKeydown(e: KeyboardEvent) {
@@ -692,6 +702,7 @@ onUnmounted(() => {
             @open-mod="openModFromHome"
             @open-arcane="openArcaneFromHome"
             @unwish="unwish"
+            @toggle-progress="onCircuitToggleProgress"
           />
         </PagePane>
         <PagePane v-else-if="view === 'feed'">

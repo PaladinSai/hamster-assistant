@@ -8,7 +8,7 @@ const emit = defineEmits<{
   openFissure: [];
 }>();
 
-const { toasts, dismissToast } = useAppToasts();
+const { toasts, dismissToast, clearToasts } = useAppToasts();
 
 const TAG_TO_SECTION = Object.fromEntries(
   (
@@ -46,6 +46,16 @@ function onAction(id: string, run: () => void) {
 
 <template>
   <div class="toast-stack" aria-live="polite" aria-relevant="additions">
+    <!-- column-reverse：先渲染的在视觉底部，清空钮始终贴底可点 -->
+    <div v-if="toasts.length" class="toast-clear-bar">
+      <button
+        type="button"
+        class="toast-clear"
+        @click="clearToasts"
+      >
+        清空
+      </button>
+    </div>
     <div
       v-for="t in toasts"
       :key="t.id"
@@ -97,6 +107,28 @@ function onAction(id: string, run: () => void) {
   width: min(360px, calc(100vw - 32px));
   max-width: min(360px, calc(100vw - 32px));
   pointer-events: none;
+}
+.toast-clear-bar {
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: auto;
+}
+.toast-clear {
+  border: 1px solid var(--line);
+  background: var(--bg-elevated);
+  color: var(--text-mute);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+.toast-clear:hover {
+  color: var(--text);
+  border-color: var(--accent);
+  background: var(--bg-row-hover);
 }
 .toast-card {
   box-sizing: border-box;

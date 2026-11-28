@@ -458,6 +458,8 @@ pub fn run() {
             set_standing_ranks_cmd,
             get_standing_daily_cmd,
             set_standing_daily_cmd,
+            get_shop_purchased_cmd,
+            set_shop_purchased_cmd,
             kick_update_live_world,
             kick_update_feed,
             kick_update_warframes,

@@ -2,7 +2,11 @@
 import { computed, ref, watch } from "vue";
 import type { WarframeListItem, WeaponFamilyListItem } from "../../lib/api";
 import { statusPillKind } from "../../lib/status";
-import { circuitItemStatus } from "./circuitProgress";
+import {
+  circuitItemStatus,
+  circuitToggleTarget,
+  type CircuitToggleTarget,
+} from "./circuitProgress";
 import type { CircuitLiveDetail } from "./liveTypes";
 import LiveRemain from "./LiveRemain.vue";
 
@@ -14,7 +18,10 @@ const props = withDefaults(
   }>(),
   { families: () => [], weaponFamilies: () => [] },
 );
-const emit = defineEmits<{ ended: [] }>();
+const emit = defineEmits<{
+  ended: [];
+  toggleProgress: [target: CircuitToggleTarget];
+}>();
 
 /** 只在换回廊（钢/无尽）时收起轮换表。 */
 const showRotation = ref(false);
@@ -25,16 +32,43 @@ watch(
   },
 );
 
+const progressOpts = computed(() => ({
+  weaponFamilies: props.weaponFamilies,
+  families: props.families,
+}));
+
 function itemStatus(name: string) {
-  return circuitItemStatus(props.detail.label, name, {
-    weaponFamilies: props.weaponFamilies,
-    families: props.families,
-  });
+  return circuitItemStatus(props.detail.label, name, progressOpts.value);
 }
 
 function statusKind(name: string) {
   const label = itemStatus(name);
   return label ? statusPillKind(label) : "mute";
+}
+
+function canToggle(name: string) {
+  return circuitToggleTarget(props.detail.label, name, progressOpts.value) != null;
+}
+
+function toggleHint(name: string) {
+  if (!canToggle(name)) return progressHint.value || undefined;
+  if (props.detail.label === "钢铁回廊") {
+    return "双击切换：未获取 ↔ 已获取灵化之源";
+  }
+  if (props.detail.label === "无尽回廊") {
+    return "双击切换：未获取 ↔ 蓝图已齐";
+  }
+  return "双击切换进度";
+}
+
+function onToggle(name: string) {
+  const target = circuitToggleTarget(
+    props.detail.label,
+    name,
+    progressOpts.value,
+  );
+  if (!target) return;
+  emit("toggleProgress", target);
 }
 
 const progressHint = computed(() =>
@@ -60,8 +94,16 @@ const progressHint = computed(() =>
     <ul class="live-chip-list">
       <li v-for="(n, i) in detail.thisWeek" :key="'t' + i" class="live-chip">
         <span class="live-chip-name">{{ n }}</span>
+        <button
+          v-if="itemStatus(n) && canToggle(n)"
+          type="button"
+          class="live-chip-status toggleable"
+          :class="statusKind(n)"
+          :title="toggleHint(n)"
+          @dblclick.stop="onToggle(n)"
+        >{{ itemStatus(n) }}</button>
         <span
-          v-if="itemStatus(n)"
+          v-else-if="itemStatus(n)"
           class="live-chip-status"
           :class="statusKind(n)"
           :title="progressHint"

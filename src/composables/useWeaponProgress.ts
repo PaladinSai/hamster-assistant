@@ -175,11 +175,58 @@ export function useWeaponProgress(opts: {
     }
   }
 
+  /** 同族「有源/未获取」本地同步；当前枪始终写入目标值，兄弟才跳过已灵化。 */
+  function patchLocalFamilyIncarnon(
+    familyId: string,
+    weaponId: string,
+    incarnon: number,
+  ) {
+    if (incarnon === 1) {
+      patchLocalWeaponMember(familyId, weaponId, { incarnon });
+      return;
+    }
+    const apply = (id: string, cur: number, can: number) => {
+      if (id === weaponId) return incarnon;
+      if (can !== 1) return cur;
+      if (incarnon === 2 && cur !== 1) return 2;
+      if (incarnon === 0 && cur === 2) return 0;
+      return cur;
+    };
+    for (const list of familyLists()) {
+      const fi = list.value.findIndex((f) => f.familyId === familyId);
+      if (fi < 0) continue;
+      const fam = list.value[fi];
+      list.value[fi] = {
+        ...fam,
+        members: fam.members.map((m) => ({
+          ...m,
+          incarnon: apply(m.weaponId, m.incarnon, m.canIncarnon),
+        })),
+      };
+      break;
+    }
+    if (weaponDetail.value?.family.familyId === familyId) {
+      const members = weaponDetail.value.family.members.map((m) => ({
+        ...m,
+        incarnon: apply(m.weaponId, m.incarnon, m.canIncarnon),
+      }));
+      const weapons = weaponDetail.value.weapons.map((w) => ({
+        ...w,
+        incarnon: apply(w.weaponId, w.incarnon, w.canIncarnon),
+      }));
+      weaponDetail.value = {
+        ...weaponDetail.value,
+        family: { ...weaponDetail.value.family, members },
+        weapons,
+      };
+    }
+  }
+
   async function updateWeaponIncarnon(weaponId: string, incarnon: number) {
     const familyId = familyIdForWeapon(weaponId);
     if (!familyId) return;
     await upsertWeaponProgress({ weaponId, incarnon });
-    patchLocalWeaponMember(familyId, weaponId, { incarnon });
+    patchLocalFamilyIncarnon(familyId, weaponId, incarnon);
   }
 
   async function updateWeaponNote(weaponId: string, note: string) {

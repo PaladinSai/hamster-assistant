@@ -45,14 +45,15 @@ pub use import::{
 pub use live_world::{
     force_refresh_live_nightwave, force_refresh_live_routines, force_refresh_live_world,
     get_arbitration_brief, get_bounty_brief, get_bounty_watch, get_fissure_brief,
-    get_live_daily_brief, get_plains_brief, get_standing_daily, get_standing_ranks,
-    get_fissure_watch, get_weekly_shop_brief, match_and_record_fissure_notifications,
-    match_and_record_notifications, refresh_live_world_if_needed, set_bounty_watch,
-    set_fissure_watch, set_standing_daily, set_standing_ranks, ArbitrationBriefDto, BountyAlertDto,
+    get_live_daily_brief, get_plains_brief, get_shop_purchased, get_standing_daily,
+    get_standing_ranks, get_fissure_watch, get_weekly_shop_brief,
+    match_and_record_fissure_notifications, match_and_record_notifications,
+    refresh_live_world_if_needed, set_bounty_watch, set_fissure_watch, set_shop_purchased,
+    set_standing_daily, set_standing_ranks, ArbitrationBriefDto, BountyAlertDto,
     BountyBriefApi, BountyWatchPrefs, BountyWatchView, FissureAlertDto, FissureBriefDto,
     FissureWatchPrefs, FissureWatchTarget, FissureWatchView, LiveDailyBrief,
     LiveWorldOutcome,
-    PlainsBriefDto, StandingDailyPrefs, StandingRanksPrefs, WeeklyShopBrief,
+    PlainsBriefDto, ShopPurchasedPrefs, StandingDailyPrefs, StandingRanksPrefs, WeeklyShopBrief,
 };
 pub use mods::{import_mods_json, ModImportStats, SRC_KEY, SRC_NIGHTMARE, SRC_SYNDICATE};
 pub use nicknames::{

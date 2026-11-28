@@ -416,6 +416,15 @@ pub fn upsert_weapon_progress(data_dir: &Path, patch: UpsertWeaponProgress) -> R
     )
     .map_err(|e| e.to_string())?;
 
+    // 「已获取灵化之源 / 未获取」同族同步；「已灵化」只改当前枪
+    if can_incarnon == 1 {
+        if let Some(inc) = patch.incarnon {
+            if inc == 0 || inc == 2 {
+                sync_family_incarnon_genesis(&catalog, &user, weapon_id, inc, &now)?;
+            }
+        }
+    }
+
     if patch.status.is_some() && !is_special_weapon_variant(variant) {
         cascade_weapon_parts_status(
             &user,
@@ -426,6 +435,62 @@ pub fn upsert_weapon_progress(data_dir: &Path, patch: UpsertWeaponProgress) -> R
         )?;
     }
 
+    Ok(())
+}
+
+/// 同族可灵化枪共享「有源」状态；不覆盖 / 不传播「已灵化」(1)。
+fn sync_family_incarnon_genesis(
+    catalog: &Connection,
+    user: &Connection,
+    weapon_id: i64,
+    new_incarnon: i32,
+    now: &str,
+) -> Result<(), String> {
+    debug_assert!(new_incarnon == 0 || new_incarnon == 2);
+    let mut stmt = catalog
+        .prepare(
+            "SELECT id FROM weapon
+             WHERE family_id = (SELECT family_id FROM weapon WHERE id = ?1)
+               AND can_incarnon = 1
+               AND id != ?1",
+        )
+        .map_err(|e| e.to_string())?;
+    let siblings: Vec<i64> = stmt
+        .query_map([weapon_id], |row| row.get(0))
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+
+    for sib in siblings {
+        let existing_incarnon: i32 = user
+            .query_row(
+                "SELECT incarnon FROM weapon_progress WHERE weapon_id = ?1",
+                [sib],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?
+            .unwrap_or(0);
+
+        let next = match new_incarnon {
+            2 if existing_incarnon != 1 => 2,
+            0 if existing_incarnon == 2 => 0,
+            _ => continue,
+        };
+        if next == existing_incarnon {
+            continue;
+        }
+
+        user.execute(
+            "INSERT INTO weapon_progress (weapon_id, status, note, incarnon, wish, mastered, updated_at)
+             VALUES (?1, 0, NULL, ?2, 0, 0, ?3)
+             ON CONFLICT(weapon_id) DO UPDATE SET
+                incarnon=excluded.incarnon,
+                updated_at=excluded.updated_at",
+            params![sib, next, now],
+        )
+        .map_err(|e| e.to_string())?;
+    }
     Ok(())
 }
 
@@ -789,5 +854,167 @@ fn recompute_weapon_from_part(
     .map_err(|e| e.to_string())?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::{self, open_catalog, open_user};
+    use crate::id::Snowflake;
+    use std::fs;
+
+    fn temp_dir(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "cangshu_weapon_{tag}_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn seed_family(dir: &Path) -> (i64, i64, i64) {
+        db::init_databases_ex(dir, false).unwrap();
+        let snow = Snowflake::new(1);
+        let family_id = snow.next_id();
+        let base_id = snow.next_id();
+        let prime_id = snow.next_id();
+        let catalog = open_catalog(&db::catalog_path(dir)).unwrap();
+        catalog
+            .execute(
+                "INSERT INTO weapon_family (id, family_key, name_en, slot)
+                 VALUES (?1, 'Braton', 'Braton', 1)",
+                params![family_id],
+            )
+            .unwrap();
+        catalog
+            .execute(
+                "INSERT INTO weapon (id, family_id, variant, name_en, unique_name, can_incarnon, vault_status, sort_order)
+                 VALUES (?1, ?2, 0, 'Braton', '/Lotus/Weapons/Tenno/Rifle/Braton', 1, 0, 0)",
+                params![base_id, family_id],
+            )
+            .unwrap();
+        catalog
+            .execute(
+                "INSERT INTO weapon (id, family_id, variant, name_en, unique_name, can_incarnon, vault_status, sort_order)
+                 VALUES (?1, ?2, 1, 'Braton Prime', '/Lotus/Weapons/Tenno/Rifle/PrimeBraton', 1, 1, 1)",
+                params![prime_id, family_id],
+            )
+            .unwrap();
+        (family_id, base_id, prime_id)
+    }
+
+    fn read_incarnon(dir: &Path, weapon_id: i64) -> i32 {
+        let user = open_user(&db::user_path(dir)).unwrap();
+        user.query_row(
+            "SELECT incarnon FROM weapon_progress WHERE weapon_id = ?1",
+            [weapon_id],
+            |row| row.get(0),
+        )
+        .optional()
+        .unwrap()
+        .unwrap_or(0)
+    }
+
+    #[test]
+    fn genesis_ready_syncs_family_not_done() {
+        let dir = temp_dir("inc_ready");
+        let (_fid, base_id, prime_id) = seed_family(&dir);
+
+        upsert_weapon_progress(
+            &dir,
+            UpsertWeaponProgress {
+                weapon_id: id_to_str(base_id),
+                status: None,
+                note: None,
+                incarnon: Some(2),
+                wish: None,
+                mastered: None,
+            },
+        )
+        .unwrap();
+
+        assert_eq!(read_incarnon(&dir, base_id), 2);
+        assert_eq!(read_incarnon(&dir, prime_id), 2);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn incarnon_done_does_not_sync() {
+        let dir = temp_dir("inc_done");
+        let (_fid, base_id, prime_id) = seed_family(&dir);
+
+        upsert_weapon_progress(
+            &dir,
+            UpsertWeaponProgress {
+                weapon_id: id_to_str(base_id),
+                status: None,
+                note: None,
+                incarnon: Some(1),
+                wish: None,
+                mastered: None,
+            },
+        )
+        .unwrap();
+
+        assert_eq!(read_incarnon(&dir, base_id), 1);
+        assert_eq!(read_incarnon(&dir, prime_id), 0);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn genesis_sync_skips_already_done() {
+        let dir = temp_dir("inc_skip_done");
+        let (_fid, base_id, prime_id) = seed_family(&dir);
+
+        upsert_weapon_progress(
+            &dir,
+            UpsertWeaponProgress {
+                weapon_id: id_to_str(prime_id),
+                status: None,
+                note: None,
+                incarnon: Some(1),
+                wish: None,
+                mastered: None,
+            },
+        )
+        .unwrap();
+        upsert_weapon_progress(
+            &dir,
+            UpsertWeaponProgress {
+                weapon_id: id_to_str(base_id),
+                status: None,
+                note: None,
+                incarnon: Some(2),
+                wish: None,
+                mastered: None,
+            },
+        )
+        .unwrap();
+
+        assert_eq!(read_incarnon(&dir, base_id), 2);
+        assert_eq!(read_incarnon(&dir, prime_id), 1);
+
+        upsert_weapon_progress(
+            &dir,
+            UpsertWeaponProgress {
+                weapon_id: id_to_str(base_id),
+                status: None,
+                note: None,
+                incarnon: Some(0),
+                wish: None,
+                mastered: None,
+            },
+        )
+        .unwrap();
+
+        assert_eq!(read_incarnon(&dir, base_id), 0);
+        assert_eq!(read_incarnon(&dir, prime_id), 1);
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
 

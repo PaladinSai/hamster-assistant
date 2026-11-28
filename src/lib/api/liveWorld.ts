@@ -157,6 +157,20 @@ export function getWeeklyShopBrief() {
   return invoke<WeeklyShopBrief>("get_weekly_shop_brief_cmd");
 }
 
+/** 商店「已购买」勾选（整店一勾，UTC 周一重置）。键：`shopId`。 */
+export interface ShopPurchasedPrefs {
+  weekKey: string;
+  purchased: Record<string, boolean>;
+}
+
+export function getShopPurchased() {
+  return invoke<ShopPurchasedPrefs>("get_shop_purchased_cmd");
+}
+
+export function setShopPurchased(prefs: ShopPurchasedPrefs) {
+  return invoke<ShopPurchasedPrefs>("set_shop_purchased_cmd", { prefs });
+}
+
 export interface LiveFissureDto {
   kind: string;
   tier: string;

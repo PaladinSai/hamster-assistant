@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { getWeeklyShopBrief, type WeeklyShopBrief } from "../lib/api";
+import {
+  getShopPurchased,
+  getWeeklyShopBrief,
+  setShopPurchased,
+  type ShopPurchasedPrefs,
+  type WeeklyShopBrief,
+} from "../lib/api";
 import {
   buildWeeklyShops,
   nextMondayUtcIso,
@@ -44,10 +50,50 @@ const SHOP_TABS: {
 
 const live = ref<WeeklyShopBrief | null>(null);
 const loading = ref(false);
+const saving = ref(false);
 const error = ref("");
 const activeTab = ref<ShopTabKey>("teshin");
 /** 周切换时 bump，驱动轮换货架重算（不必每秒重建）。 */
 const shopEpoch = ref(0);
+const purchasedPrefs = ref<ShopPurchasedPrefs>({
+  weekKey: "",
+  purchased: {},
+});
+
+function isPurchased(shopId: string) {
+  return purchasedPrefs.value.purchased[shopId] === true;
+}
+
+/** 顶栏 tab：下属商店全部已购才标 ✓（言录使含言录使+急行蛛两张）。 */
+function isTabPurchased(tab: { ids: string[] }) {
+  return tab.ids.length > 0 && tab.ids.every((id) => isPurchased(id));
+}
+
+async function loadPurchased() {
+  try {
+    purchasedPrefs.value = await getShopPurchased();
+  } catch (e) {
+    error.value = String(e);
+  }
+}
+
+async function togglePurchased(shopId: string) {
+  const purchased = { ...purchasedPrefs.value.purchased };
+  if (purchased[shopId]) delete purchased[shopId];
+  else purchased[shopId] = true;
+  saving.value = true;
+  try {
+    purchasedPrefs.value = await setShopPurchased({
+      ...purchasedPrefs.value,
+      purchased,
+    });
+    error.value = "";
+  } catch (e) {
+    error.value = String(e);
+  } finally {
+    saving.value = false;
+  }
+}
 
 async function loadLive() {
   loading.value = true;
@@ -64,10 +110,12 @@ async function loadLive() {
 function onShopRemainEnded() {
   shopEpoch.value += 1;
   void loadLive();
+  void loadPurchased();
 }
 
 onMounted(() => {
   void loadLive();
+  void loadPurchased();
 });
 
 watch(
@@ -75,6 +123,7 @@ watch(
   (t, prev) => {
     if (t == null || t === prev || t === 0) return;
     void loadLive();
+    void loadPurchased();
   },
 );
 
@@ -133,10 +182,16 @@ function tabTitle(s: WeeklyShop) {
             v-for="t in SHOP_TABS"
             :key="t.key"
             type="button"
-            :class="{ on: activeTab === t.key }"
+            :class="{ on: activeTab === t.key, bought: isTabPurchased(t) }"
+            :title="isTabPurchased(t) ? '本周已购买' : undefined"
             @click="activeTab = t.key"
           >
             {{ t.label }}
+            <span
+              v-if="isTabPurchased(t)"
+              class="shop-tab-mark"
+              aria-label="已购买"
+            >✓</span>
           </button>
         </div>
       </div>
@@ -159,6 +214,7 @@ function tabTitle(s: WeeklyShop) {
       v-for="s in activeShops"
       :key="s.id"
       class="card shop-card"
+      :class="{ purchased: isPurchased(s.id) }"
     >
       <header class="shop-head">
         <div>
@@ -167,9 +223,20 @@ function tabTitle(s: WeeklyShop) {
             {{ s.vendorZh }} · {{ s.locationZh }}
           </p>
         </div>
-        <div class="shop-tags">
-          <span class="shop-tag">{{ s.currencyZh }}</span>
-          <span class="shop-tag mute">{{ s.resetZh }}</span>
+        <div class="shop-head-side">
+          <div class="shop-tags">
+            <span class="shop-tag">{{ s.currencyZh }}</span>
+            <span class="shop-tag mute">{{ s.resetZh }}</span>
+          </div>
+          <label class="shop-bought">
+            <input
+              type="checkbox"
+              :checked="isPurchased(s.id)"
+              :disabled="saving"
+              @change="togglePurchased(s.id)"
+            />
+            <span>已购买</span>
+          </label>
         </div>
       </header>
       <p v-if="s.noteZh" class="shop-note">{{ s.noteZh }}</p>
@@ -208,12 +275,16 @@ function tabTitle(s: WeeklyShop) {
             class="offer-row"
             :class="{
               featured:
+                !!o.featured ||
                 s.offers.some((x) => x.featured && x.nameZh === o.nameZh),
             }"
           >
             <div class="offer-main">
               <span
-                v-if="s.offers.some((x) => x.featured && x.nameZh === o.nameZh)"
+                v-if="
+                  o.featured ||
+                  s.offers.some((x) => x.featured && x.nameZh === o.nameZh)
+                "
                 class="offer-badge"
               >本周</span>
               <span class="offer-name">{{ o.nameZh }}</span>
@@ -237,6 +308,18 @@ function tabTitle(s: WeeklyShop) {
 }
 .seg.wrap {
   flex-wrap: wrap;
+}
+.seg button.bought {
+  color: var(--text-mute);
+}
+.seg button.bought.on {
+  color: var(--cyan);
+}
+.shop-tab-mark {
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cyan, #5ec8c8);
 }
 .shop-lead {
   margin: 0;
@@ -263,6 +346,9 @@ function tabTitle(s: WeeklyShop) {
 .shop-card {
   padding: 14px 16px 12px;
 }
+.shop-card.purchased {
+  opacity: 0.62;
+}
 .shop-head {
   display: flex;
   align-items: flex-start;
@@ -279,6 +365,13 @@ function tabTitle(s: WeeklyShop) {
   font-size: 12px;
   color: var(--text-mute);
   line-height: 1.4;
+}
+.shop-head-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
 }
 .shop-tags {
   display: flex;
@@ -297,6 +390,24 @@ function tabTitle(s: WeeklyShop) {
 .shop-tag.mute {
   background: var(--bg-elevated);
   color: var(--text-mute);
+}
+.shop-bought {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-dim);
+  cursor: pointer;
+  user-select: none;
+}
+.shop-bought input {
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.shop-bought:has(input:disabled) {
+  opacity: 0.6;
+  cursor: default;
 }
 .shop-note {
   margin: 10px 0 0;

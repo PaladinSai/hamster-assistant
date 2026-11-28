@@ -11,16 +11,15 @@ use crate::catalog::{
     get_arbitration_brief, get_bounty_brief, get_bounty_watch, get_fissure_brief,
     get_fissure_watch,
     get_live_daily_brief, get_plains_brief, get_relic_source_filter_options,
-    get_resurgence_summary, get_standing_daily, get_standing_ranks, get_weekly_shop_brief,
-    search_relic_sources, set_bounty_watch, set_fissure_watch, set_standing_daily,
-    set_standing_ranks,
-    update_arcanes_catalog, update_mods_catalog, update_relics_catalog,
-    update_warframes_catalog, update_weapons_catalog, ArbitrationBriefDto, BountyBriefApi,
-    BountyWatchPrefs, BountyWatchView, FissureBriefDto, FissureWatchPrefs, FissureWatchView,
-    LiveDailyBrief, LiveWorldOutcome,
-    PlainsBriefDto,
+    get_resurgence_summary, get_shop_purchased, get_standing_daily, get_standing_ranks,
+    get_weekly_shop_brief, search_relic_sources, set_bounty_watch, set_fissure_watch,
+    set_shop_purchased, set_standing_daily, set_standing_ranks, update_arcanes_catalog,
+    update_mods_catalog, update_relics_catalog, update_warframes_catalog, update_weapons_catalog,
+    ArbitrationBriefDto, BountyBriefApi, BountyWatchPrefs, BountyWatchView, FissureBriefDto,
+    FissureWatchPrefs, FissureWatchView, LiveDailyBrief, LiveWorldOutcome, PlainsBriefDto,
     RelicSourceFilterOptions, RelicSourceQuery, RelicSourceSearchResult, ResurgenceOutcome,
-    ResurgenceSummary, StandingDailyPrefs, StandingRanksPrefs, WeeklyShopBrief,
+    ResurgenceSummary, ShopPurchasedPrefs, StandingDailyPrefs, StandingRanksPrefs,
+    WeeklyShopBrief,
 };
 use crate::db;
 use crate::progress::{
@@ -326,6 +325,21 @@ pub fn set_standing_daily_cmd(
     prefs: StandingDailyPrefs,
 ) -> Result<StandingDailyPrefs, String> {
     set_standing_daily(&state.data_dir, prefs)
+}
+
+#[tauri::command]
+pub fn get_shop_purchased_cmd(
+    state: State<'_, AppState>,
+) -> Result<ShopPurchasedPrefs, String> {
+    get_shop_purchased(&state.data_dir)
+}
+
+#[tauri::command]
+pub fn set_shop_purchased_cmd(
+    state: State<'_, AppState>,
+    prefs: ShopPurchasedPrefs,
+) -> Result<ShopPurchasedPrefs, String> {
+    set_shop_purchased(&state.data_dir, prefs)
 }
 
 #[tauri::command]

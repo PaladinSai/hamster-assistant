@@ -7,6 +7,7 @@ import type {
   WeaponFamilyListItem,
 } from "../lib/api";
 import type { WishRow } from "../lib/wish";
+import type { CircuitToggleTarget } from "./routine/circuitProgress";
 import ProgressPanel from "./ProgressPanel.vue";
 import RoutinePanel from "./RoutinePanel.vue";
 import TodoPanel from "./TodoPanel.vue";
@@ -29,6 +30,7 @@ defineEmits<{
   openMod: [modId: string];
   openArcane: [arcaneId: string];
   unwish: [row: WishRow];
+  toggleProgress: [target: CircuitToggleTarget];
 }>();
 </script>
 
@@ -59,6 +61,7 @@ defineEmits<{
       :weapon-families="weaponFamilies"
       :refresh-token="refreshToken"
       :active="active !== false"
+      @toggle-progress="$emit('toggleProgress', $event)"
     />
     <RoutinePanel
       v-if="section === 'overview' || section === 'weekly'"
@@ -67,6 +70,7 @@ defineEmits<{
       :weapon-families="weaponFamilies"
       :refresh-token="refreshToken"
       :active="active !== false"
+      @toggle-progress="$emit('toggleProgress', $event)"
     />
   </div>
 </template>

@@ -78,8 +78,8 @@ const emit = defineEmits<{
 const companionTypeOpts: { key: CompanionTypeFilter; label: string }[] = [
   { key: "all", label: "全部" },
   { key: "sentinel", label: "哨兵" },
-  { key: "kubrow", label: "库娃" },
-  { key: "kavat", label: "库珀" },
+  { key: "kubrow", label: "库珀" },
+  { key: "kavat", label: "库娃" },
   { key: "vulpaphyla", label: "狐獴" },
   { key: "predasite", label: "扑猎达赛" },
   { key: "moa", label: "恐鸟" },
